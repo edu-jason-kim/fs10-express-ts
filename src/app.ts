@@ -1,37 +1,44 @@
-import type { NextFunction, Request, RequestHandler, Response } from "express";
 import express from "express";
+import { connect, model, Schema } from "mongoose";
+
+const MONGO_URI =
+  "mongodb://root:example@localhost:27017/myapp?authSource=admin";
+
+interface IUser {
+  name: string;
+  email: string;
+  avatar?: string;
+}
+
+const userSchema = new Schema<IUser>({
+  name: { type: String, required: true },
+  email: { type: String, required: true },
+  avatar: String,
+});
+
+const User = model<IUser>("User", userSchema);
 
 const app = express();
 const port = 3000;
 
-function handler(req: Request, res: Response, next: NextFunction) {
-  res.send("hello world");
-}
-app.get("/", handler);
+app.use(express.json());
 
-const handlerHello: RequestHandler = (req, res, next) => {
-  res.send("hello world2");
-};
-app.get("/hello", handlerHello);
+connect(MONGO_URI)
+  .then(() => console.log("MongoDB에 연결됐습니다."))
+  .catch((err) => console.error("MongoDB 연결 오류: ", err));
 
-// const fileHandler: RequestHandler = (req, res, next) => {
-//   req.file    // @types/multer 설치 후 접근 가능
-//   next();
-// };
+app.post("/api/user", async (req, res) => {
+  const { name, email, avatar } = req.body;
 
-// 인증정보를 중간에서 처리하는 middleware,
-// 인증정보를 확인한 뒤 메인 controller로 넘긴다.
-const authMiddleware: RequestHandler = (req, res, next) => {
-  req.user = {
-    id: "123",
-    name: "john",
-    email: "john@example.com",
-  };
-  next();
-};
+  const newUser = new User({ name, email, avatar });
+  const savedUser = await newUser.save();
 
-app.get("/me", authMiddleware, (req, res) => {
-  res.json(req.user);
+  res.status(201).json(savedUser);
+});
+
+app.get("/api/user", async (req, res) => {
+  const users = await User.find();
+  res.json(users);
 });
 
 app.listen(port, () => {
