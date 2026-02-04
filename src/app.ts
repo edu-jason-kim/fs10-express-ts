@@ -1,37 +1,24 @@
-import type { NextFunction, Request, RequestHandler, Response } from "express";
 import express from "express";
+import { File, PrismaClient } from "@prisma/client";
+import dotenv from "dotenv";
+
+dotenv.config();
+
+const prisma = new PrismaClient();
 
 const app = express();
 const port = 3000;
 
-function handler(req: Request, res: Response, next: NextFunction) {
-  res.send("hello world");
-}
-app.get("/", handler);
+app.use(express.json());
 
-const handlerHello: RequestHandler = (req, res, next) => {
-  res.send("hello world2");
-};
-app.get("/hello", handlerHello);
+app.post("/api/files", async (req, res) => {
+  const { name, path, size } = req.body;
 
-// const fileHandler: RequestHandler = (req, res, next) => {
-//   req.file    // @types/multer 설치 후 접근 가능
-//   next();
-// };
+  const newFile: File = await prisma.file.create({
+    data: { name, path, size },
+  });
 
-// 인증정보를 중간에서 처리하는 middleware,
-// 인증정보를 확인한 뒤 메인 controller로 넘긴다.
-const authMiddleware: RequestHandler = (req, res, next) => {
-  req.user = {
-    id: "123",
-    name: "john",
-    email: "john@example.com",
-  };
-  next();
-};
-
-app.get("/me", authMiddleware, (req, res) => {
-  res.json(req.user);
+  res.status(201).json(newFile);
 });
 
 app.listen(port, () => {
